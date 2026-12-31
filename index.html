@@ -185,6 +185,7 @@
     // ─── Constants ─────────────────────────────────────────────
     const STORAGE_KEY = 'dental-supplies-data';
     const DARK_MODE_KEY = 'dental-dark-mode';
+    const UNDO_CLEAR_MS = 6000;
 
     const DEFAULT_CATEGORIES = ['树脂类', '麻醉类', '消耗品类', '器械类', '其他'];
 
@@ -839,6 +840,8 @@
       const [editingSupply, setEditingSupply] = useState(null);
       const [deleteConfirm, setDeleteConfirm] = useState(null);
       const [updateAvailable, setUpdateAvailable] = useState(false);
+      const [undoInfo, setUndoInfo] = useState(null);
+      const undoTimerRef = useRef(null);
 
       // ── Derived State: Categories ──
       const allCategories = useMemo(() => {
@@ -867,6 +870,30 @@
       const checkedSupplies = useMemo(() => {
         return supplies.filter(s => s.checked && s.quantity > 0);
       }, [supplies]);
+
+      const checkedCount = checkedSupplies.length;
+      const hasContextBar = checkedCount > 0 || !!undoInfo;
+
+      // ── Undo Clear Effects ──
+      useEffect(() => {
+        return () => {
+          if (undoTimerRef.current) {
+            clearTimeout(undoTimerRef.current);
+            undoTimerRef.current = null;
+          }
+        };
+      }, []);
+
+      // 开始重新勾选时，关闭上一次清空的撤销入口
+      useEffect(() => {
+        if (undoInfo && checkedCount > 0) {
+          if (undoTimerRef.current) {
+            clearTimeout(undoTimerRef.current);
+            undoTimerRef.current = null;
+          }
+          setUndoInfo(null);
+        }
+      }, [checkedCount, undoInfo]);
 
       // ── Dark Mode Effect ──
       useEffect(() => {
@@ -1004,6 +1031,32 @@
         ));
       }, [setSupplies]);
 
+      const handleClearChecked = useCallback(() => {
+        const ids = supplies.filter(s => s.checked).map(s => s.id);
+        if (ids.length === 0) return;
+
+        setSupplies(prev => prev.map(s => (s.checked ? { ...s, checked: false } : s)));
+        setUndoInfo({ ids, count: ids.length });
+
+        if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+        undoTimerRef.current = setTimeout(() => {
+          setUndoInfo(null);
+          undoTimerRef.current = null;
+        }, UNDO_CLEAR_MS);
+      }, [supplies, setSupplies]);
+
+      const handleUndoClear = useCallback(() => {
+        if (!undoInfo) return;
+        const ids = new Set(undoInfo.ids);
+        setSupplies(prev => prev.map(s => (ids.has(s.id) ? { ...s, checked: true } : s)));
+        setUndoInfo(null);
+
+        if (undoTimerRef.current) {
+          clearTimeout(undoTimerRef.current);
+          undoTimerRef.current = null;
+        }
+      }, [undoInfo, setSupplies]);
+
       const handleMoveUp = useCallback((id) => {
         setSupplies(prev => {
           const idx = prev.findIndex(s => s.id === id);
@@ -1090,7 +1143,6 @@
       }, []);
 
       // ── Render ──
-      const checkedCount = checkedSupplies.length;
       const totalCount = supplies.length;
       const filteredCount = filteredSupplies.length;
 
@@ -1201,7 +1253,7 @@
           </header>
 
           {/* ── Main Content ── */}
-          <main className="flex-1 px-4 pb-36">
+          <main className={cn('flex-1 px-4', hasContextBar ? 'pb-48' : 'pb-36')}>
             {/* Stats */}
             <StatsBar total={totalCount} checked={checkedCount} />
 
@@ -1232,7 +1284,7 @@
             )}
 
             {/* Quick tip when no items checked */}
-            {filteredSupplies.length > 0 && checkedCount === 0 && (
+            {filteredSupplies.length > 0 && checkedCount === 0 && !undoInfo && (
               <p className="text-center text-xs text-gray-400 dark:text-gray-500 mt-4">
                 勾选需要申报的耗材，然后使用下方按钮复制或导出
               </p>
@@ -1243,10 +1295,45 @@
           <footer className={cn(
             'fixed bottom-0 left-0 right-0 z-40 safe-bottom',
             'bg-white/80 dark:bg-gray-950/80 backdrop-blur-xl',
-            'border-t border-gray-100 dark:border-gray-800',
-            'px-4 py-3'
+            'border-t border-gray-100 dark:border-gray-800'
           )}>
-            <div className="max-w-lg mx-auto flex items-center gap-3">
+            {hasContextBar && (
+              <div
+                className="border-b border-gray-100 dark:border-gray-800"
+                aria-live={undoInfo && checkedCount === 0 ? 'polite' : 'off'}
+              >
+                <div className="max-w-lg mx-auto flex items-center justify-between gap-3 px-4 py-1.5">
+                  {undoInfo && checkedCount === 0 ? (
+                    <>
+                      <span className="text-sm text-gray-600 dark:text-gray-300">
+                        已清空 <strong className="font-semibold text-gray-900 dark:text-gray-100">{undoInfo.count}</strong> 项勾选
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleUndoClear}
+                        className="min-h-[44px] min-w-[64px] px-3 rounded-xl text-sm font-semibold text-medical-600 dark:text-medical-400 tap-active"
+                      >
+                        撤销
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-sm text-gray-600 dark:text-gray-300">
+                        已选 <strong className="font-semibold text-gray-900 dark:text-gray-100">{checkedCount}</strong> 项
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleClearChecked}
+                        className="min-h-[44px] px-4 rounded-xl text-sm font-semibold text-red-500 dark:text-red-400 tap-active"
+                      >
+                        清空勾选
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+            <div className="max-w-lg mx-auto flex items-center gap-3 px-4 py-3">
               {/* Copy Button */}
               <button
                 onClick={handleCopy}
