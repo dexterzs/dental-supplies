@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#007AFF"/>
+  <g transform="translate(256 256) scale(0.78) translate(-256 -256)">
+    <path
+      d="M256 140
+         C222 118 172 112 132 136
+         C88 162 76 214 86 262
+         C98 318 132 362 150 406
+         C166 446 186 454 202 438
+         C222 418 226 374 238 340
+         C246 318 266 318 274 340
+         C286 374 290 418 310 438
+         C326 454 346 446 362 406
+         C380 362 414 318 426 262
+         C436 214 424 162 380 136
+         C340 112 290 118 256 140 Z"
+      fill="#FFFFFF"/>
+    <path
+      d="M196 256 L234 294 L312 214"
+      fill="none"
+      stroke="#007AFF"
+      stroke-width="28"
+      stroke-linecap="round"
+      stroke-linejoin="round"/>
+  </g>
+</svg>

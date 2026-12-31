@@ -2,12 +2,15 @@
 <html lang="zh-CN" class="">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="耗材申报">
-  <meta name="theme-color" content="#2563eb">
+  <meta name="theme-color" content="#F2F2F7">
   <meta name="description" content="牙科耗材申报助手 - 轻量级耗材管理工具">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
   <title>牙科耗材申报助手</title>
 
   <!-- TailwindCSS (local) -->
@@ -168,8 +171,1084 @@
     .hide-scrollbar::-webkit-scrollbar { display: none; }
     .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
+
+  <style>
+    /* ═══════════════════════════════════════════════════════
+       iOS-style redesign layer
+       保留原有功能逻辑，视觉语言：分组列表 + 大标题 + 系统材质
+       ═══════════════════════════════════════════════════════ */
+    :root {
+      --bg: #F2F2F7;
+      --surface: #FFFFFF;
+      --surface-elevated: #FFFFFF;
+      --label: #1C1C1E;
+      --label-2: #5E5E63;
+      --label-3: rgba(60, 60, 67, 0.34);
+      --separator: rgba(60, 60, 67, 0.24);
+      --separator-soft: rgba(60, 60, 67, 0.12);
+      --accent: #0066CC;
+      --accent-solid: #0066CC;
+      --accent-solid-pressed: #0057B8;
+      --accent-soft: rgba(0, 102, 204, 0.12);
+      --destructive: #D70015;
+      --destructive-fill: #D70015;
+      --fill: rgba(120, 120, 128, 0.12);
+      --fill-strong: rgba(120, 120, 128, 0.2);
+      --pressed: rgba(120, 120, 128, 0.1);
+      --material: rgba(242, 242, 247, 0.82);
+      --sheet: #FFFFFF;
+      --backdrop: rgba(0, 0, 0, 0.34);
+      --toast-bg: rgba(28, 28, 30, 0.92);
+      --toast-fg: #FFFFFF;
+      --shadow-sheet: 0 -8px 32px rgba(0, 0, 0, 0.12);
+      --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.18);
+      --radius-group: 20px;
+      --radius-field: 12px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+        "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC",
+        "Microsoft YaHei", system-ui, sans-serif;
+    }
+
+    html.dark {
+      --bg: #000000;
+      --surface: #1C1C1E;
+      --surface-elevated: #2C2C2E;
+      --label: #FFFFFF;
+      --label-2: #A1A1AA;
+      --label-3: rgba(235, 235, 245, 0.3);
+      --separator: rgba(84, 84, 88, 0.65);
+      --separator-soft: rgba(84, 84, 88, 0.4);
+      --accent: #4AA8FF;
+      --accent-solid: #0A6FD8;
+      --accent-solid-pressed: #0A5FB8;
+      --accent-soft: rgba(74, 168, 255, 0.18);
+      --destructive: #FF6961;
+      --destructive-fill: #C90012;
+      --fill: rgba(120, 120, 128, 0.28);
+      --fill-strong: rgba(120, 120, 128, 0.38);
+      --pressed: rgba(255, 255, 255, 0.08);
+      --material: rgba(28, 28, 30, 0.82);
+      --sheet: #1C1C1E;
+      --backdrop: rgba(0, 0, 0, 0.6);
+      --toast-bg: rgba(58, 58, 60, 0.94);
+      --shadow-sheet: 0 -8px 32px rgba(0, 0, 0, 0.5);
+      --shadow-float: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    * { transition: none; box-sizing: border-box; }
+
+    html {
+      background: var(--bg);
+      color-scheme: light;
+    }
+
+    html.dark { color-scheme: dark; }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--label);
+      font-family: var(--font-sans);
+      font-size: 17px;
+      line-height: 1.35;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
+      text-rendering: optimizeLegibility;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    button:disabled { cursor: default; }
+
+    button:focus-visible,
+    .nav-text-button:focus-visible,
+    .nav-icon-button:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    #root { min-height: 100dvh; }
+
+    .app-shell {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      max-width: 32rem;
+      margin: 0 auto;
+      background: var(--bg);
+    }
+
+    /* ── 顶部：大标题 → 紧凑导航 ── */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      padding-top: env(safe-area-inset-top, 0px);
+      background: var(--bg);
+      transition: background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .app-header.is-scrolled {
+      background: var(--material);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      backdrop-filter: saturate(180%) blur(20px);
+      box-shadow: 0 0.5px 0 var(--separator);
+    }
+
+    .header-inner {
+      max-width: 32rem;
+      margin: 0 auto;
+      padding: 0 16px 4px;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 68px;
+      transition: min-height 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    .app-header.is-scrolled .title-row { min-height: 44px; }
+
+    .title-stack {
+      position: relative;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .large-title-wrap {
+      max-height: 80px;
+      overflow: hidden;
+      opacity: 1;
+      transition: max-height 0.28s cubic-bezier(0.32, 0.72, 0, 1), opacity 0.18s ease;
+    }
+
+    .app-header.is-scrolled .large-title-wrap {
+      max-height: 0;
+      opacity: 0;
+    }
+
+    .large-title {
+      margin: 0;
+      font-size: 34px;
+      line-height: 1.4;
+      letter-spacing: -0.02em;
+      font-weight: 600;
+      color: var(--label);
+      text-wrap: balance;
+    }
+
+    .large-subtitle {
+      margin: 2px 0 0;
+      font-size: 13px;
+      line-height: 1.3;
+      color: var(--label-2);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .compact-title {
+      position: absolute;
+      left: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 17px;
+      font-weight: 600;
+      color: var(--label);
+      white-space: nowrap;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease 0.04s;
+    }
+
+    .app-header.is-scrolled .compact-title { opacity: 1; }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .nav-text-button,
+    .nav-icon-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      min-height: 44px;
+      border-radius: 10px;
+      color: var(--accent);
+      font-size: 17px;
+      font-weight: 400;
+      transition: opacity 0.1s ease, background-color 0.15s ease;
+    }
+
+    .nav-text-button { padding: 0 8px; }
+
+    .nav-text-button:active,
+    .nav-icon-button:active { opacity: 0.45; }
+
+    .nav-icon-button svg { width: 23px; height: 23px; }
+
+    /* ── 搜索 ── */
+    .search-field {
+      position: relative;
+      margin-bottom: 7px;
+    }
+
+    .search-input {
+      width: 100%;
+      height: 38px;
+      padding: 0 42px 0 36px;
+      border: 0;
+      border-radius: 11px;
+      background: var(--fill);
+      color: var(--label);
+      font-size: 17px;
+      -webkit-appearance: none;
+      appearance: none;
+      transition: background-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .search-input::placeholder { color: var(--label-2); }
+
+    .search-input:focus {
+      outline: none;
+      background: var(--fill-strong);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      width: 18px;
+      height: 18px;
+      transform: translateY(-50%);
+      color: var(--label-2);
+      pointer-events: none;
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      transform: translateY(-50%);
+      border-radius: 50%;
+      color: var(--label-2);
+    }
+
+    .search-clear-dot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--label-3);
+      color: var(--surface);
+    }
+
+    .search-clear-dot svg { width: 10px; height: 10px; }
+
+    /* ── 分类 ── */
+    .category-scroller {
+      display: flex;
+      gap: 4px;
+      margin: 0 -16px;
+      padding: 0 16px;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .category-scroller::-webkit-scrollbar { display: none; }
+
+    .filter-tab {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      height: 44px;
+      padding: 0;
+    }
+
+    .filter-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: var(--fill);
+      color: var(--label);
+      font-size: 15px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+
+    .filter-tab.is-active .filter-pill {
+      background: var(--accent-solid);
+      color: #FFFFFF;
+    }
+
+    .filter-tab:active .filter-pill { opacity: 0.72; }
+
+    /* ── 主内容 ── */
+    .app-main {
+      flex: 1;
+      padding: 8px 0 calc(108px + env(safe-area-inset-bottom, 0px));
+      transition: padding-bottom 0.2s ease;
+    }
+
+    .app-main.with-context {
+      padding-bottom: calc(158px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .list-group {
+      margin: 0 16px;
+      overflow: hidden;
+      background: var(--surface);
+      border-radius: var(--radius-group);
+    }
+
+    .supply-row {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-height: 72px;
+      padding: 12px 16px;
+      transition: background-color 0.15s ease;
+    }
+
+    .supply-row:not(.is-edit) { cursor: pointer; }
+
+    .supply-row:not(.is-edit):active { background: var(--pressed); }
+
+    .supply-row + .supply-row::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 56px;
+      right: 0;
+      height: 0.5px;
+      background: var(--separator);
+    }
+
+    .supply-row.is-edit {
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .check-button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      width: 44px;
+      height: 44px;
+      margin-left: -12px;
+      border-radius: 50%;
+    }
+
+    .check-circle {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      border: 1.5px solid var(--label-3);
+      border-radius: 50%;
+      color: transparent;
+      transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+
+    .check-button:active .check-circle { transform: scale(0.9); }
+
+    .check-button.checked .check-circle {
+      background: var(--accent-solid);
+      border-color: var(--accent-solid);
+      color: #FFFFFF;
+    }
+
+    .check-circle svg { width: 14px; height: 14px; }
+
+    .supply-main {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .supply-name {
+      margin: 0;
+      overflow-wrap: anywhere;
+      color: var(--label);
+      font-size: 17px;
+      font-weight: 500;
+      line-height: 1.3;
+      transition: color 0.16s ease;
+    }
+
+    .supply-row.is-checked .supply-name { color: var(--accent); }
+
+    .supply-category {
+      margin: 2px 0 0;
+      color: var(--label-2);
+      font-size: 13px;
+      line-height: 1.3;
+    }
+
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      height: 44px;
+      overflow: hidden;
+      border-radius: 999px;
+      background: var(--fill);
+    }
+
+    .stepper-btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      color: var(--accent);
+      transition: background-color 0.15s ease, opacity 0.1s ease;
+    }
+
+    .stepper-btn:active { background: var(--fill-strong); }
+
+    .stepper-btn svg { width: 17px; height: 17px; }
+
+    .stepper-value {
+      min-width: 32px;
+      padding: 0 2px;
+      color: var(--label);
+      font-size: 17px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+
+    .edit-actions {
+      display: flex;
+      align-items: center;
+      width: 100%;
+      margin-top: 2px;
+      padding-top: 4px;
+      border-top: 0.5px solid var(--separator-soft);
+    }
+
+    .edit-action {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      gap: 4px;
+      min-height: 44px;
+      border-radius: 10px;
+      color: var(--accent);
+      font-size: 15px;
+      font-weight: 500;
+      transition: background-color 0.15s ease, opacity 0.1s ease;
+    }
+
+    .edit-action:active { background: var(--fill); }
+
+    .edit-action.destructive { color: var(--destructive); }
+
+    .edit-action:disabled { color: var(--label-3); }
+
+    .edit-action svg { width: 15px; height: 15px; }
+
+    .list-hint {
+      margin: 16px 24px 0;
+      color: var(--label-2);
+      font-size: 13px;
+      line-height: 1.45;
+      text-align: center;
+    }
+
+    /* ── 空状态 ── */
+    .empty-state {
+      padding: 64px 32px 40px;
+      text-align: center;
+    }
+
+    .empty-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 72px;
+      height: 72px;
+      margin: 0 auto 18px;
+      border-radius: 50%;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .empty-icon svg { width: 34px; height: 34px; }
+
+    .empty-title {
+      margin: 0;
+      color: var(--label);
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .empty-text {
+      margin: 6px 0 20px;
+      color: var(--label-2);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 50px;
+      padding: 0 22px;
+      border-radius: 999px;
+      background: var(--accent-solid);
+      color: #FFFFFF;
+      font-size: 17px;
+      font-weight: 600;
+      transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-primary:active {
+      background: var(--accent-solid-pressed);
+      transform: scale(0.98);
+    }
+
+    .btn-primary:disabled { opacity: 0.4; }
+
+    /* ── 底部材质操作栏 ── */
+    .bottom-bar {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 40;
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      background: var(--material);
+      border-top: 0.5px solid var(--separator);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      backdrop-filter: saturate(180%) blur(20px);
+    }
+
+    .bottom-inner {
+      max-width: 32rem;
+      margin: 0 auto;
+    }
+
+    .context-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 48px;
+      padding: 2px 16px;
+      border-bottom: 0.5px solid var(--separator-soft);
+    }
+
+    .context-text {
+      color: var(--label-2);
+      font-size: 15px;
+      white-space: nowrap;
+    }
+
+    .context-text strong {
+      color: var(--label);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .context-actions {
+      display: flex;
+      align-items: center;
+    }
+
+    .text-action {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 10px;
+      border-radius: 10px;
+      color: var(--accent);
+      font-size: 15px;
+      font-weight: 600;
+      transition: background-color 0.15s ease, opacity 0.1s ease;
+    }
+
+    .text-action:active { background: var(--fill); }
+
+    .text-action.destructive { color: var(--destructive); }
+
+    .bottom-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px 12px;
+    }
+
+    .btn-copy {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+      gap: 8px;
+      min-height: 52px;
+      padding: 0 16px;
+      border-radius: 999px;
+      background: var(--accent-solid);
+      color: #FFFFFF;
+      font-size: 17px;
+      font-weight: 600;
+      transition: background-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
+    }
+
+    .btn-copy:active {
+      background: var(--accent-solid-pressed);
+      transform: scale(0.985);
+    }
+
+    .btn-copy.is-disabled {
+      background: var(--fill);
+      color: var(--label-2);
+    }
+
+    .btn-copy svg { width: 20px; height: 20px; }
+
+    .count-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 24px;
+      height: 24px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-copy.is-disabled .count-badge { display: none; }
+
+    .btn-icon {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--fill);
+      color: var(--label);
+      transition: background-color 0.15s ease, opacity 0.1s ease, transform 0.1s ease;
+    }
+
+    .btn-icon:active {
+      background: var(--fill-strong);
+      transform: scale(0.95);
+    }
+
+    .btn-icon.accent { color: var(--accent); }
+    .btn-icon svg { width: 21px; height: 21px; }
+
+    /* ── 底部 Sheet ── */
+    .sheet-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      background: var(--backdrop);
+      -webkit-backdrop-filter: blur(3px);
+      backdrop-filter: blur(3px);
+      animation: iosFadeIn 0.2s ease-out;
+    }
+
+    .sheet-panel {
+      position: relative;
+      width: 100%;
+      max-width: 32rem;
+      max-height: calc(100dvh - 16px);
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      background: var(--sheet);
+      border-radius: 22px 22px 0 0;
+      box-shadow: var(--shadow-sheet);
+      animation: iosSheetUp 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    .sheet-grabber {
+      width: 36px;
+      height: 5px;
+      margin: 8px auto 0;
+      border-radius: 999px;
+      background: var(--label-3);
+    }
+
+    .sheet-header {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 48px;
+      padding: 4px 8px 4px 8px;
+      background: var(--sheet);
+    }
+
+    .sheet-side {
+      flex: 0 0 44px;
+      width: 44px;
+      height: 44px;
+    }
+
+    .sheet-title {
+      flex: 1;
+      margin: 0;
+      color: var(--label);
+      font-size: 17px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .sheet-close {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      color: var(--label-2);
+    }
+
+    .sheet-close:active { background: var(--fill); }
+    .sheet-close svg { width: 16px; height: 16px; }
+
+    .sheet-content { padding: 4px 20px 24px; }
+
+    /* ── iOS Alert ── */
+    .alert-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .alert-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.35);
+      animation: iosFadeIn 0.18s ease-out;
+    }
+
+    .alert-panel {
+      position: relative;
+      width: 100%;
+      max-width: 270px;
+      overflow: hidden;
+      border-radius: 14px;
+      background: var(--sheet);
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+      animation: iosAlertIn 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    .alert-content { padding: 20px 16px 16px; }
+
+    .alert-title {
+      margin: 0 0 4px;
+      color: var(--label);
+      font-size: 17px;
+      font-weight: 600;
+    }
+
+    .alert-message {
+      margin: 0;
+      color: var(--label-2);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+
+    .alert-actions {
+      display: flex;
+      border-top: 0.5px solid var(--separator);
+    }
+
+    .alert-button {
+      flex: 1;
+      min-height: 44px;
+      color: var(--accent);
+      font-size: 17px;
+      transition: background-color 0.15s ease;
+    }
+
+    .alert-button + .alert-button { border-left: 0.5px solid var(--separator); }
+    .alert-button:active { background: var(--fill); }
+    .alert-button.destructive { color: var(--destructive); font-weight: 600; }
+
+    /* ── Toast ── */
+    .app-toast {
+      position: fixed;
+      top: calc(env(safe-area-inset-top, 0px) + 12px);
+      left: 50%;
+      z-index: 100;
+      transform: translateX(-50%);
+      pointer-events: none;
+      animation: iosToastIn 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    .app-toast-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100vw - 32px);
+      padding: 10px 16px;
+      border-radius: 999px;
+      background: var(--toast-bg);
+      color: var(--toast-fg);
+      box-shadow: var(--shadow-float);
+      font-size: 15px;
+      font-weight: 500;
+      white-space: nowrap;
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      backdrop-filter: saturate(180%) blur(20px);
+    }
+
+    .app-toast-pill.is-error { background: var(--destructive-fill); }
+    .app-toast-pill svg { width: 17px; height: 17px; flex-shrink: 0; }
+
+    /* ── 更新提示 ── */
+    .update-layer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      left: 0;
+      z-index: 200;
+      padding-top: env(safe-area-inset-top, 0px);
+      pointer-events: none;
+    }
+
+    .update-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      max-width: 32rem;
+      margin: 8px auto 0;
+      padding: 10px 12px 10px 16px;
+      border-radius: 16px;
+      background: var(--toast-bg);
+      color: var(--toast-fg);
+      box-shadow: var(--shadow-float);
+      font-size: 15px;
+      pointer-events: auto;
+      animation: iosToastIn 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    .update-button {
+      min-height: 36px;
+      padding: 0 14px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      color: #1C1C1E;
+      font-size: 15px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+
+    /* ── 表单 ── */
+    .ios-form {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .form-label {
+      margin: 0 0 8px 2px;
+      color: var(--label-2);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .form-input {
+      width: 100%;
+      height: 46px;
+      padding: 0 14px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--fill);
+      color: var(--label);
+      font-size: 17px;
+      -webkit-appearance: none;
+      appearance: none;
+      transition: background-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .form-input::placeholder { color: var(--label-2); }
+
+    .form-input:focus {
+      outline: none;
+      background: var(--fill-strong);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .form-error {
+      margin: 6px 2px 0;
+      color: var(--destructive);
+      font-size: 13px;
+    }
+
+    .chip-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px 4px;
+      margin: 0 -6px;
+    }
+
+    .chip-add {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 8px;
+      color: var(--accent);
+      font-size: 15px;
+      font-weight: 500;
+    }
+
+    .custom-cat-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .custom-cat-row .form-input { flex: 1; }
+
+    .form-stepper-row {
+      display: flex;
+      align-items: center;
+    }
+
+    .form-submit {
+      width: 100%;
+      min-height: 52px;
+      margin-top: 2px;
+    }
+
+    /* ── 设置 ── */
+    .settings-heading {
+      margin: 4px 0 8px 2px;
+      color: var(--label-2);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .settings-group {
+      overflow: hidden;
+      border-radius: 12px;
+      background: var(--bg);
+    }
+
+    .settings-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      min-height: 52px;
+      padding: 0 14px;
+      color: var(--label);
+      font-size: 17px;
+      text-align: left;
+      transition: background-color 0.15s ease;
+    }
+
+    .settings-row + .settings-row { border-top: 0.5px solid var(--separator); }
+    .settings-row:active { background: var(--fill); }
+
+    .settings-check {
+      width: 20px;
+      height: 20px;
+      color: var(--accent);
+    }
+
+    .ios-scroll { scrollbar-width: thin; }
+
+    @keyframes iosFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes iosSheetUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+
+    @keyframes iosAlertIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    @keyframes iosToastIn {
+      from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
 </head>
-<body class="bg-gray-50 dark:bg-gray-950 min-h-screen transition-colors duration-300">
+<body>
 
   <div id="root"></div>
 
@@ -185,6 +1264,7 @@
     // ─── Constants ─────────────────────────────────────────────
     const STORAGE_KEY = 'dental-supplies-data';
     const DARK_MODE_KEY = 'dental-dark-mode';
+    const THEME_KEY = 'dental-theme';
     const UNDO_CLEAR_MS = 6000;
 
     const DEFAULT_CATEGORIES = ['树脂类', '麻醉类', '消耗品类', '器械类', '其他'];
@@ -207,6 +1287,26 @@
       const y = now.getFullYear();
       const m = String(now.getMonth() + 1).padStart(2, '0');
       return `${y}-${m}`;
+    }
+
+    function getMonthLabelCN() {
+      const now = new Date();
+      return `${now.getFullYear()}年${now.getMonth() + 1}月`;
+    }
+
+    function getInitialThemePref() {
+      try {
+        const stored = window.localStorage.getItem(THEME_KEY);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed === 'system' || parsed === 'light' || parsed === 'dark') return parsed;
+        }
+        // 兼容旧版本：之前是在头部手动切换的浅色/深色
+        const legacy = window.localStorage.getItem(DARK_MODE_KEY);
+        if (legacy === 'true') return 'dark';
+        if (legacy === 'false') return 'light';
+      } catch (e) {}
+      return 'system';
     }
 
     function cn(...classes) {
@@ -370,6 +1470,16 @@
       );
     }
 
+    function IconEllipsis({ className }) {
+      return (
+        <svg className={className} viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="5" cy="12" r="1.7" />
+          <circle cx="12" cy="12" r="1.7" />
+          <circle cx="19" cy="12" r="1.7" />
+        </svg>
+      );
+    }
+
     // ─── Toast Notification ────────────────────────────────────
     function Toast({ message, type, visible, onClose }) {
       useEffect(() => {
@@ -377,24 +1487,13 @@
           const timer = setTimeout(onClose, 2000);
           return () => clearTimeout(timer);
         }
-      }, [visible, onClose]);
+      }, [visible, message, type, onClose]);
 
       if (!visible) return null;
 
-      const bgColor = type === 'success'
-        ? 'bg-green-500 dark:bg-green-600'
-        : type === 'error'
-        ? 'bg-red-500 dark:bg-red-600'
-        : 'bg-gray-800 dark:bg-gray-200';
-
       return (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[100] animate-slide-down">
-          <div className={cn(
-            bgColor,
-            'text-white dark:text-gray-900 px-6 py-3 rounded-2xl shadow-lg',
-            'flex items-center gap-2 text-base font-medium',
-            'animate-scale-in'
-          )}>
+        <div className="app-toast" role="status" aria-live="polite">
+          <div className={cn('app-toast-pill', type === 'error' && 'is-error')}>
             {type === 'success' && <IconCheck className="w-5 h-5 flex-shrink-0" />}
             <span>{message}</span>
           </div>
@@ -404,42 +1503,33 @@
 
     // ─── Bottom Sheet Modal ────────────────────────────────────
     function BottomSheet({ isOpen, onClose, title, children }) {
+      useEffect(() => {
+        if (!isOpen) return;
+        const previous = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => { document.body.style.overflow = previous; };
+      }, [isOpen]);
+
       if (!isOpen) return null;
 
       return (
-        <div className="fixed inset-0 z-50 flex items-end justify-center">
-          {/* Backdrop */}
-          <div
-            className="absolute inset-0 backdrop animate-fade-in"
-            onClick={onClose}
-          />
-
-          {/* Sheet */}
-          <div className={cn(
-            'relative w-full max-w-lg bg-white dark:bg-gray-900 rounded-t-3xl',
-            'animate-slide-up safe-bottom',
-            'shadow-2xl'
-          )}>
-            {/* Handle */}
-            <div className="flex justify-center pt-3 pb-1">
-              <div className="w-10 h-1 rounded-full bg-gray-300 dark:bg-gray-600" />
-            </div>
-
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 py-3">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
+        <div className="sheet-layer">
+          <div className="sheet-backdrop" onClick={onClose} />
+          <div className="sheet-panel" role="dialog" aria-modal="true" aria-label={title}>
+            <div className="sheet-grabber" />
+            <div className="sheet-header">
+              <div className="sheet-side" />
+              <h3 className="sheet-title">{title}</h3>
               <button
+                type="button"
                 onClick={onClose}
-                className="w-8 h-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 tap-active"
+                className="sheet-close"
+                aria-label="关闭"
               >
-                <IconClose className="w-4 h-4" />
+                <IconClose />
               </button>
             </div>
-
-            {/* Content */}
-            <div className="px-6 pb-8">
-              {children}
-            </div>
+            <div className="sheet-content">{children}</div>
           </div>
         </div>
       );
@@ -450,24 +1540,25 @@
       if (!isOpen) return null;
 
       return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div className="absolute inset-0 backdrop animate-fade-in" onClick={onCancel} />
-          <div className={cn(
-            'relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl p-6 w-full max-w-sm',
-            'animate-scale-in'
-          )}>
-            <h4 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">{title}</h4>
-            <p className="text-gray-500 dark:text-gray-400 mb-6">{message}</p>
-            <div className="flex gap-3">
+        <div className="alert-layer">
+          <div className="alert-backdrop" onClick={onCancel} />
+          <div className="alert-panel" role="alertdialog" aria-modal="true" aria-label={title}>
+            <div className="alert-content">
+              <h4 className="alert-title">{title}</h4>
+              <p className="alert-message">{message}</p>
+            </div>
+            <div className="alert-actions">
               <button
+                type="button"
                 onClick={onCancel}
-                className="flex-1 py-3 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 font-medium tap-active"
+                className="alert-button"
               >
                 取消
               </button>
               <button
+                type="button"
                 onClick={onConfirm}
-                className="flex-1 py-3 rounded-xl bg-red-500 text-white font-medium tap-active"
+                className="alert-button destructive"
               >
                 删除
               </button>
@@ -502,80 +1593,57 @@
       };
 
       return (
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Name */}
-          <div>
-            <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
-              耗材名称
-            </label>
+        <form onSubmit={handleSubmit} className="ios-form">
+          <div className="form-group">
+            <label htmlFor="supply-name" className="form-label">耗材名称</label>
             <input
+              id="supply-name"
               type="text"
               value={name}
               onChange={(e) => { setName(e.target.value); setError(''); }}
               placeholder="输入耗材名称"
               autoFocus
-              className={cn(
-                'w-full px-4 py-3 text-base rounded-xl',
-                'bg-gray-50 dark:bg-gray-800',
-                'border-2 border-gray-200 dark:border-gray-700',
-                'focus:border-medical-500 dark:focus:border-medical-400',
-                'text-gray-900 dark:text-gray-100',
-                'placeholder-gray-400 dark:placeholder-gray-500',
-                'transition-colors'
-              )}
+              className="form-input"
             />
-            {error && <p className="text-red-500 text-sm mt-1">{error}</p>}
+            {error && <p className="form-error">{error}</p>}
           </div>
 
-          {/* Category */}
-          <div>
-            <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
-              分类
-            </label>
+          <div className="form-group">
+            <span className="form-label">分类</span>
             {!showCustomCat ? (
-              <div className="flex flex-wrap gap-2">
+              <div className="chip-wrap">
                 {categories.map(cat => (
                   <button
                     key={cat}
                     type="button"
                     onClick={() => setCategory(cat)}
-                    className={cn(
-                      'px-4 py-2 rounded-full text-sm font-medium transition-all tap-active',
-                      category === cat
-                        ? 'bg-medical-500 text-white shadow-md'
-                        : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
-                    )}
+                    className={cn('filter-tab', category === cat && 'is-active')}
+                    aria-pressed={category === cat}
                   >
-                    {cat}
+                    <span className="filter-pill">{cat}</span>
                   </button>
                 ))}
                 <button
                   type="button"
                   onClick={() => setShowCustomCat(true)}
-                  className="px-4 py-2 rounded-full text-sm font-medium bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 tap-active border border-dashed border-gray-300 dark:border-gray-600"
+                  className="chip-add"
                 >
                   + 自定义
                 </button>
               </div>
             ) : (
-              <div className="flex gap-2">
+              <div className="custom-cat-row">
                 <input
                   type="text"
                   value={customCat}
                   onChange={(e) => setCustomCat(e.target.value)}
                   placeholder="输入分类名称"
-                  className={cn(
-                    'flex-1 px-4 py-2 text-sm rounded-xl',
-                    'bg-gray-50 dark:bg-gray-800',
-                    'border-2 border-gray-200 dark:border-gray-700',
-                    'focus:border-medical-500 dark:focus:border-medical-400',
-                    'text-gray-900 dark:text-gray-100'
-                  )}
+                  className="form-input"
                 />
                 <button
                   type="button"
                   onClick={() => { setShowCustomCat(false); setCustomCat(''); }}
-                  className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400 tap-active"
+                  className="text-action"
                 >
                   返回
                 </button>
@@ -583,41 +1651,34 @@
             )}
           </div>
 
-          {/* Quantity */}
-          <div>
-            <label className="block text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">
-              默认数量
-            </label>
-            <div className="flex items-center gap-3">
+          <div className="form-group">
+            <span className="form-label">默认数量</span>
+            <div className="form-stepper-row">
+              <div className="stepper">
               <button
                 type="button"
                 onClick={() => setQuantity(q => Math.max(1, q - 1))}
-                className="qty-btn bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400"
+                  className="stepper-btn"
+                  aria-label="减少数量"
               >
-                <IconMinus className="w-4 h-4" />
+                  <IconMinus />
               </button>
-              <span className="text-xl font-semibold text-gray-900 dark:text-gray-100 w-10 text-center">
-                {quantity}
-              </span>
+                <span className="stepper-value">{quantity}</span>
               <button
                 type="button"
                 onClick={() => setQuantity(q => Math.min(999, q + 1))}
-                className="qty-btn bg-medical-100 dark:bg-medical-900 text-medical-600 dark:text-medical-400"
+                  className="stepper-btn"
+                  aria-label="增加数量"
               >
-                <IconPlus className="w-4 h-4" />
+                  <IconPlus />
               </button>
+              </div>
             </div>
           </div>
 
-          {/* Submit */}
           <button
             type="submit"
-            className={cn(
-              'w-full py-3.5 rounded-2xl text-white font-semibold text-base',
-              'bg-medical-500 active:bg-medical-600',
-              'shadow-lg shadow-medical-500/25',
-              'transition-all tap-active'
-            )}
+            className="btn-primary form-submit"
           >
             {initialData ? '保存修改' : '添加耗材'}
           </button>
@@ -630,105 +1691,81 @@
       const isChecked = supply.checked;
 
       return (
-        <div className={cn(
-          'flex items-start gap-3 px-4 py-3.5 rounded-2xl mb-2 transition-all duration-200',
-          'bg-white dark:bg-gray-900',
-          'border border-gray-100 dark:border-gray-800',
-          'shadow-sm',
-          isChecked && 'bg-blue-50/50 dark:bg-blue-950/30 border-blue-100 dark:border-blue-900/50',
-          'list-enter tap-active'
-        )}>
-          {/* Checkbox */}
-          <div
-            onClick={onToggle}
-            className={cn(
-              'custom-checkbox mt-0.5',
-              isChecked && 'checked'
-            )}
+        <div
+          className={cn('supply-row', isChecked && 'is-checked', editMode && 'is-edit')}
+          onClick={() => { if (!editMode) onToggle(); }}
+        >
+          <button
+            type="button"
+            className={cn('check-button', isChecked && 'checked')}
+            onClick={(e) => { e.stopPropagation(); onToggle(); }}
+            aria-label={isChecked ? `取消勾选 ${supply.name}` : `勾选 ${supply.name}`}
+            aria-pressed={isChecked}
           >
-            {isChecked && <IconCheck className="w-4 h-4 text-white" />}
+            <span className="check-circle">{isChecked && <IconCheck />}</span>
+          </button>
+
+          <div className="supply-main">
+            <p className="supply-name">{supply.name}</p>
+            <p className="supply-category">{supply.category}</p>
           </div>
 
-          {/* Content */}
-          <div className="flex-1 min-w-0">
-            {/* Row 1: Name */}
-            <div onClick={onToggle} className="mb-2">
-              <p className={cn(
-                'text-base font-medium break-all transition-colors',
-                isChecked
-                  ? 'text-medical-600 dark:text-medical-400'
-                  : 'text-gray-900 dark:text-gray-100'
-              )}>
-                {supply.name}
-              </p>
+          {!editMode && (
+            <div className="stepper" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                className="stepper-btn"
+                onClick={() => onQuantityChange(-1)}
+                aria-label={`减少 ${supply.name} 数量`}
+              >
+                <IconMinus />
+              </button>
+              <span className="stepper-value">{supply.quantity}</span>
+              <button
+                type="button"
+                className="stepper-btn"
+                onClick={() => onQuantityChange(1)}
+                aria-label={`增加 ${supply.name} 数量`}
+              >
+                <IconPlus />
+              </button>
             </div>
+          )}
 
-            {/* Row 2: Category + Quantity */}
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-800 px-2 py-0.5 rounded-full flex-shrink-0">
-                {supply.category}
-              </span>
-
-              <div className="flex items-center gap-1.5 flex-shrink-0">
-                <button
-                  onClick={(e) => { e.stopPropagation(); onQuantityChange(-1); }}
-                  className="qty-btn bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400"
-                  style={{ width: 32, height: 32, fontSize: 16 }}
-                >
-                  <IconMinus className="w-3 h-3" />
-                </button>
-                <span className={cn(
-                  'w-8 text-center text-base font-semibold',
-                  isChecked ? 'text-medical-600 dark:text-medical-400' : 'text-gray-900 dark:text-gray-100'
-                )}>
-                  {supply.quantity}
-                </span>
-                <button
-                  onClick={(e) => { e.stopPropagation(); onQuantityChange(1); }}
-                  className="qty-btn bg-medical-50 dark:bg-medical-900/50 text-medical-600 dark:text-medical-400"
-                  style={{ width: 32, height: 32, fontSize: 16 }}
-                >
-                  <IconPlus className="w-3 h-3" />
-                </button>
-              </div>
+          {editMode && (
+            <div className="edit-actions">
+              <button
+                type="button"
+                className="edit-action"
+                onClick={onMoveUp}
+                disabled={isFirst}
+              >
+                <IconArrowUp /> 上移
+              </button>
+              <button
+                type="button"
+                className="edit-action"
+                onClick={onMoveDown}
+                disabled={isLast}
+              >
+                <IconArrowDown /> 下移
+              </button>
+              <button
+                type="button"
+                className="edit-action"
+                onClick={onEdit}
+              >
+                <IconEdit /> 编辑
+              </button>
+              <button
+                type="button"
+                className="edit-action destructive"
+                onClick={onDelete}
+              >
+                <IconTrash /> 删除
+              </button>
             </div>
-
-            {/* Row 3: Reorder + Edit + Delete (edit mode only) */}
-            {editMode && (
-              <div className="flex items-center justify-end gap-2 mt-2 pt-2 border-t border-gray-100 dark:border-gray-800">
-                <button onClick={onMoveUp} disabled={isFirst}
-                  className={cn(
-                    'px-3 py-1.5 rounded-full text-xs font-medium tap-active flex items-center gap-1',
-                    isFirst
-                      ? 'bg-gray-50 dark:bg-gray-800 text-gray-300 dark:text-gray-600'
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
-                  )}
-                >
-                  <IconArrowUp className="w-3 h-3" /> 上移
-                </button>
-                <button onClick={onMoveDown} disabled={isLast}
-                  className={cn(
-                    'px-3 py-1.5 rounded-full text-xs font-medium tap-active flex items-center gap-1',
-                    isLast
-                      ? 'bg-gray-50 dark:bg-gray-800 text-gray-300 dark:text-gray-600'
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'
-                  )}
-                >
-                  <IconArrowDown className="w-3 h-3" /> 下移
-                </button>
-                <button onClick={onEdit}
-                  className="px-3 py-1.5 rounded-full text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 tap-active flex items-center gap-1"
-                >
-                  <IconEdit className="w-3 h-3" /> 编辑
-                </button>
-                <button onClick={onDelete}
-                  className="px-3 py-1.5 rounded-full text-xs font-medium bg-red-50 dark:bg-red-900/30 text-red-500 tap-active flex items-center gap-1"
-                >
-                  <IconTrash className="w-3 h-3" /> 删除
-                </button>
-              </div>
-            )}
-          </div>
+          )}
         </div>
       );
     }
@@ -736,25 +1773,21 @@
     // ─── Empty State ───────────────────────────────────────────
     function EmptyState({ onAdd, isSearchResult }) {
       return (
-        <div className="flex flex-col items-center justify-center py-16 px-4 text-center">
-          <div className="empty-state-icon mb-5">
-            <IconPackage className="w-10 h-10 text-medical-400 dark:text-medical-600" />
+        <div className="empty-state">
+          <div className="empty-icon">
+            <IconPackage />
           </div>
-          <h3 className="text-lg font-semibold text-gray-700 dark:text-gray-300 mb-2">
+          <h3 className="empty-title">
             {isSearchResult ? '没有找到匹配的耗材' : '还没有添加耗材'}
           </h3>
-          <p className="text-gray-400 dark:text-gray-500 mb-6 text-sm">
+          <p className="empty-text">
             {isSearchResult ? '试试其他关键词或换个分类' : '点击下方按钮添加第一种耗材'}
           </p>
           {!isSearchResult && (
             <button
+              type="button"
               onClick={onAdd}
-              className={cn(
-                'px-6 py-3 rounded-2xl text-white font-medium',
-                'bg-medical-500 active:bg-medical-600',
-                'shadow-lg shadow-medical-500/25',
-                'transition-all tap-active'
-              )}
+              className="btn-primary"
             >
               添加耗材
             </button>
@@ -763,66 +1796,29 @@
       );
     }
 
-    // ─── Stats Bar ─────────────────────────────────────────────
-    function StatsBar({ total, checked }) {
-      const percentage = total > 0 ? Math.round((checked / total) * 100) : 0;
-
-      return (
-        <div className="px-4 py-3">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-sm text-gray-500 dark:text-gray-400">
-              已勾选 <strong className="text-medical-600 dark:text-medical-400">{checked}</strong> / {total} 项
-            </span>
-            <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
-              {percentage}%
-            </span>
-          </div>
-          <div className="w-full h-1.5 rounded-full bg-gray-200 dark:bg-gray-800 overflow-hidden">
-            <div
-              className="h-full rounded-full bg-medical-500 transition-all duration-500 ease-out"
-              style={{ width: `${percentage}%` }}
-            />
-          </div>
-        </div>
-      );
-    }
-
     // ─── Category Tabs ─────────────────────────────────────────
     function CategoryTabs({ categories, active, onChange }) {
-      const scrollRef = useRef(null);
-
       return (
-        <div className="px-4 pb-3">
-          <div
-            ref={scrollRef}
-            className="flex gap-2 overflow-x-auto hide-scrollbar"
+        <div className="category-scroller hide-scrollbar">
+          <button
+            type="button"
+            onClick={() => onChange('all')}
+            className={cn('filter-tab', active === 'all' && 'is-active')}
+            aria-pressed={active === 'all'}
           >
+            <span className="filter-pill">全部</span>
+          </button>
+          {categories.map(cat => (
             <button
-              onClick={() => onChange('all')}
-              className={cn(
-                'cat-tab flex-shrink-0',
-                active === 'all'
-                  ? 'bg-medical-500 text-white shadow-md'
-                  : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-800'
-              )}
+              key={cat}
+              type="button"
+              onClick={() => onChange(cat)}
+              className={cn('filter-tab', active === cat && 'is-active')}
+              aria-pressed={active === cat}
             >
-              全部
+              <span className="filter-pill">{cat}</span>
             </button>
-            {categories.map(cat => (
-              <button
-                key={cat}
-                onClick={() => onChange(cat)}
-                className={cn(
-                  'cat-tab flex-shrink-0',
-                  active === cat
-                    ? 'bg-medical-500 text-white shadow-md'
-                    : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-800'
-                )}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+          ))}
         </div>
       );
     }
@@ -831,16 +1827,23 @@
     function App() {
       // ── State ──
       const [supplies, setSupplies] = useLocalStorage(STORAGE_KEY, DEFAULT_SUPPLIES);
-      const [darkMode, setDarkMode] = useLocalStorage(DARK_MODE_KEY, false);
+      const [themePref, setThemePref] = useLocalStorage(THEME_KEY, getInitialThemePref());
+      const [systemDark, setSystemDark] = useState(() => (
+        typeof window !== 'undefined' &&
+        window.matchMedia &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches
+      ));
       const [searchQuery, setSearchQuery] = useState('');
       const [activeCategory, setActiveCategory] = useState('all');
       const [editMode, setEditMode] = useState(false);
       const [toast, setToast] = useState({ visible: false, message: '', type: 'success' });
       const [showForm, setShowForm] = useState(false);
+      const [showSettings, setShowSettings] = useState(false);
       const [editingSupply, setEditingSupply] = useState(null);
       const [deleteConfirm, setDeleteConfirm] = useState(null);
       const [updateAvailable, setUpdateAvailable] = useState(false);
       const [undoInfo, setUndoInfo] = useState(null);
+      const [isScrolled, setIsScrolled] = useState(false);
       const undoTimerRef = useRef(null);
 
       // ── Derived State: Categories ──
@@ -873,6 +1876,7 @@
 
       const checkedCount = checkedSupplies.length;
       const hasContextBar = checkedCount > 0 || !!undoInfo;
+      const darkMode = themePref === 'system' ? systemDark : themePref === 'dark';
 
       // ── Undo Clear Effects ──
       useEffect(() => {
@@ -895,46 +1899,46 @@
         }
       }, [checkedCount, undoInfo]);
 
-      // ── Dark Mode Effect ──
+      // ── 系统深色模式监听 ──
       useEffect(() => {
-        const html = document.documentElement;
-        if (darkMode) {
-          html.classList.add('dark');
-          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0f172a');
-        } else {
-          html.classList.remove('dark');
-          document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#2563eb');
-        }
+        if (typeof window === 'undefined' || !window.matchMedia) return;
+        const media = window.matchMedia('(prefers-color-scheme: dark)');
+        const update = () => setSystemDark(media.matches);
+        update();
+        if (media.addEventListener) media.addEventListener('change', update);
+        else if (media.addListener) media.addListener(update);
+        return () => {
+          if (media.removeEventListener) media.removeEventListener('change', update);
+          else if (media.removeListener) media.removeListener(update);
+        };
+      }, []);
+
+      // ── 应用主题 ──
+      useEffect(() => {
+        document.documentElement.classList.toggle('dark', darkMode);
+        document.querySelector('meta[name="theme-color"]')?.setAttribute('content', darkMode ? '#000000' : '#F2F2F7');
       }, [darkMode]);
 
-      // ── PWA Manifest + Service Worker ──
+      // ── 滚动时：大标题收起为紧凑导航 ──
       useEffect(() => {
-        // Inject manifest
-        const manifest = {
-          name: '牙科耗材申报助手',
-          short_name: '耗材申报',
-          description: '轻量级牙科耗材管理工具',
-          start_url: '.',
-          display: 'standalone',
-          background_color: '#ffffff',
-          theme_color: '#2563eb',
-          icons: [{
-            src: 'data:image/svg+xml,' + encodeURIComponent(
-              '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#2563eb"/><text x="50" y="68" text-anchor="middle" fill="white" font-size="55" font-weight="bold" font-family="sans-serif">+</text></svg>'
-            ),
-            sizes: '100x100',
-            type: 'image/svg+xml',
-            purpose: 'any maskable'
-          }]
+        let frame = 0;
+        const onScroll = () => {
+          if (frame) return;
+          frame = window.requestAnimationFrame(() => {
+            setIsScrolled(window.scrollY > 16);
+            frame = 0;
+          });
         };
-        const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('link');
-        link.rel = 'manifest';
-        link.href = url;
-        document.head.appendChild(link);
+        onScroll();
+        window.addEventListener('scroll', onScroll, { passive: true });
+        return () => {
+          window.removeEventListener('scroll', onScroll);
+          if (frame) window.cancelAnimationFrame(frame);
+        };
+      }, []);
 
-        let swRegistration = null;
+      // ── Service Worker ──
+      useEffect(() => {
         let updateInterval = null;
 
         // Register Service Worker
@@ -949,8 +1953,6 @@
 
           navigator.serviceWorker.register('./sw.js')
             .then((registration) => {
-              swRegistration = registration;
-
               // Listen for new worker
               registration.addEventListener('updatefound', () => {
                 const newWorker = registration.installing;
@@ -974,8 +1976,6 @@
         }
 
         return () => {
-          document.head.removeChild(link);
-          URL.revokeObjectURL(url);
           if (updateInterval) clearInterval(updateInterval);
         };
       }, []);
@@ -1147,124 +2147,103 @@
       const filteredCount = filteredSupplies.length;
 
       return (
-        <div className="min-h-screen flex flex-col max-w-lg mx-auto relative">
+        <div className="app-shell">
           {/* ── Update Banner ── */}
           {updateAvailable && (
-            <div className="fixed top-0 left-0 right-0 z-[200] safe-top">
-              <div className="max-w-lg mx-auto px-4 pt-3">
-                <div className="bg-medical-500 text-white px-4 py-3 rounded-2xl shadow-lg flex items-center justify-between gap-3 animate-slide-down">
-                  <span className="text-sm font-medium">有新版本可用</span>
-                  <button
-                    onClick={() => {
-                      navigator.serviceWorker.getRegistration().then(reg => {
-                        if (reg && reg.waiting) {
-                          reg.waiting.postMessage({ type: 'SKIP_WAITING' });
-                        }
-                      });
-                      window.location.reload();
-                    }}
-                    className="px-4 py-1.5 bg-white text-medical-600 rounded-full text-sm font-semibold tap-active flex-shrink-0"
-                  >
-                    立即更新
-                  </button>
-                </div>
+            <div className="update-layer">
+              <div className="update-banner">
+                <span>有新版本可用</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.serviceWorker.getRegistration().then(reg => {
+                      if (reg && reg.waiting) {
+                        reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+                      }
+                    });
+                    window.location.reload();
+                  }}
+                  className="update-button"
+                >
+                  立即更新
+                </button>
               </div>
             </div>
           )}
 
           {/* ── Header ── */}
-          <header className={cn(
-            'sticky top-0 z-30 safe-top',
-            'bg-white/80 dark:bg-gray-950/80 backdrop-blur-xl',
-            'border-b border-gray-100 dark:border-gray-800'
-          )}>
-            <div className="flex items-center justify-between px-4 py-3">
-              <div>
-                <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                  耗材申报
-                </h1>
-                <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
-                  {getTodayYYYYMM()} · 共{totalCount}项耗材
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                {/* Edit Mode Toggle */}
-                <button
-                  onClick={() => setEditMode(e => !e)}
-                  className={cn(
-                    'w-9 h-9 flex items-center justify-center rounded-full transition-all tap-active',
-                    editMode
-                      ? 'bg-medical-100 dark:bg-medical-900/50 text-medical-600 dark:text-medical-400'
-                      : 'bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400'
-                  )}
-                  title="编辑模式"
-                >
-                  <IconEdit className="w-4 h-4" />
-                </button>
+          <header className={cn('app-header', isScrolled && 'is-scrolled')}>
+            <div className="header-inner">
+              <div className="title-row">
+                <div className="title-stack">
+                  <div className="large-title-wrap">
+                    <h1 className="large-title">耗材申报</h1>
+                    <p className="large-subtitle">
+                      {getMonthLabelCN()} · 共 {totalCount} 项耗材
+                    </p>
+                  </div>
+                  <span className="compact-title">耗材申报</span>
+                </div>
 
-                {/* Dark Mode Toggle */}
-                <button
-                  onClick={() => setDarkMode(d => !d)}
-                  className="w-9 h-9 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 transition-all tap-active"
-                  title={darkMode ? '切换浅色模式' : '切换深色模式'}
-                >
-                  {darkMode ? <IconSun className="w-4 h-4" /> : <IconMoon className="w-4 h-4" />}
-                </button>
+                <div className="nav-actions">
+                  <button
+                    type="button"
+                    onClick={() => setEditMode(e => !e)}
+                    className="nav-text-button"
+                    aria-pressed={editMode}
+                  >
+                    {editMode ? '完成' : '编辑'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowSettings(true)}
+                    className="nav-icon-button"
+                    aria-label="设置"
+                  >
+                    <IconEllipsis />
+                  </button>
+                </div>
               </div>
-            </div>
 
-            {/* Search Bar */}
-            <div className="px-4 pb-3">
-              <div className="relative">
-                <IconSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 dark:text-gray-500" />
+              <div className="search-field">
+                <IconSearch className="search-icon" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="搜索耗材名称或分类..."
-                  className={cn(
-                    'w-full pl-11 pr-4 py-2.5 text-base rounded-2xl',
-                    'bg-gray-100 dark:bg-gray-800',
-                    'text-gray-900 dark:text-gray-100',
-                    'placeholder-gray-400 dark:placeholder-gray-500',
-                    'border-2 border-transparent',
-                    'focus:border-medical-500 dark:focus:border-medical-400',
-                    'focus:bg-white dark:focus:bg-gray-900',
-                    'transition-all'
-                  )}
+                  className="search-input"
+                  aria-label="搜索耗材名称或分类"
                 />
                 {searchQuery && (
                   <button
+                    type="button"
                     onClick={() => setSearchQuery('')}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center rounded-full bg-gray-300 dark:bg-gray-600 text-white dark:text-gray-300 text-xs tap-active"
+                    className="search-clear"
+                    aria-label="清除搜索"
                   >
-                    ✕
+                    <span className="search-clear-dot"><IconClose /></span>
                   </button>
                 )}
               </div>
-            </div>
 
-            {/* Category Tabs */}
-            <CategoryTabs
-              categories={allCategories}
-              active={activeCategory}
-              onChange={setActiveCategory}
-            />
+              <CategoryTabs
+                categories={allCategories}
+                active={activeCategory}
+                onChange={setActiveCategory}
+              />
+            </div>
           </header>
 
           {/* ── Main Content ── */}
-          <main className={cn('flex-1 px-4', hasContextBar ? 'pb-48' : 'pb-36')}>
-            {/* Stats */}
-            <StatsBar total={totalCount} checked={checkedCount} />
-
-            {/* Supply List */}
+          <main className={cn('app-main', hasContextBar && 'with-context')}>
             {filteredSupplies.length === 0 ? (
               <EmptyState
                 onAdd={openAddForm}
                 isSearchResult={!!(searchQuery || activeCategory !== 'all')}
               />
             ) : (
-              <div>
+              <div className="list-group">
                 {filteredSupplies.map((supply, index) => (
                   <SupplyItem
                     key={supply.id}
@@ -1283,104 +2262,86 @@
               </div>
             )}
 
-            {/* Quick tip when no items checked */}
             {filteredSupplies.length > 0 && checkedCount === 0 && !undoInfo && (
-              <p className="text-center text-xs text-gray-400 dark:text-gray-500 mt-4">
+              <p className="list-hint">
                 勾选需要申报的耗材，然后使用下方按钮复制或导出
               </p>
             )}
           </main>
 
           {/* ── Fixed Bottom Action Bar ── */}
-          <footer className={cn(
-            'fixed bottom-0 left-0 right-0 z-40 safe-bottom',
-            'bg-white/80 dark:bg-gray-950/80 backdrop-blur-xl',
-            'border-t border-gray-100 dark:border-gray-800'
-          )}>
-            {hasContextBar && (
-              <div
-                className="border-b border-gray-100 dark:border-gray-800"
-                aria-live={undoInfo && checkedCount === 0 ? 'polite' : 'off'}
-              >
-                <div className="max-w-lg mx-auto flex items-center justify-between gap-3 px-4 py-1.5">
+          <footer className="bottom-bar">
+            <div className="bottom-inner">
+              {hasContextBar && (
+                <div
+                  className="context-bar"
+                  aria-live={undoInfo && checkedCount === 0 ? 'polite' : 'off'}
+                >
                   {undoInfo && checkedCount === 0 ? (
                     <>
-                      <span className="text-sm text-gray-600 dark:text-gray-300">
-                        已清空 <strong className="font-semibold text-gray-900 dark:text-gray-100">{undoInfo.count}</strong> 项勾选
+                      <span className="context-text">
+                        已清空 <strong>{undoInfo.count}</strong> 项勾选
                       </span>
-                      <button
-                        type="button"
-                        onClick={handleUndoClear}
-                        className="min-h-[44px] min-w-[64px] px-3 rounded-xl text-sm font-semibold text-medical-600 dark:text-medical-400 tap-active"
-                      >
-                        撤销
-                      </button>
+                      <div className="context-actions">
+                        <button
+                          type="button"
+                          onClick={handleUndoClear}
+                          className="text-action"
+                        >
+                          撤销
+                        </button>
+                      </div>
                     </>
                   ) : (
                     <>
-                      <span className="text-sm text-gray-600 dark:text-gray-300">
-                        已选 <strong className="font-semibold text-gray-900 dark:text-gray-100">{checkedCount}</strong> 项
+                      <span className="context-text">
+                        已选 <strong>{checkedCount}</strong> 项
                       </span>
-                      <button
-                        type="button"
-                        onClick={handleClearChecked}
-                        className="min-h-[44px] px-4 rounded-xl text-sm font-semibold text-red-500 dark:text-red-400 tap-active"
-                      >
-                        清空勾选
-                      </button>
+                      <div className="context-actions">
+                        <button
+                          type="button"
+                          onClick={handleClearChecked}
+                          className="text-action destructive"
+                        >
+                          清空勾选
+                        </button>
+                      </div>
                     </>
                   )}
                 </div>
+              )}
+
+              <div className="bottom-actions">
+                <button
+                  type="button"
+                  onClick={handleCopy}
+                  className={cn('btn-copy', checkedCount === 0 && 'is-disabled')}
+                >
+                  <IconCopy />
+                  <span>复制清单</span>
+                  <span className="count-badge">{checkedCount}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleExport}
+                  className="btn-icon"
+                  aria-label="导出 TXT"
+                  title="导出 TXT"
+                >
+                  <IconDownload />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={openAddForm}
+                  className="btn-icon accent"
+                  aria-label="添加耗材"
+                  title="添加耗材"
+                >
+                  <IconPlus />
+                </button>
               </div>
-            )}
-            <div className="max-w-lg mx-auto flex items-center gap-3 px-4 py-3">
-              {/* Copy Button */}
-              <button
-                onClick={handleCopy}
-                className={cn(
-                  'flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl',
-                  'font-semibold text-base transition-all tap-active',
-                  checkedCount > 0
-                    ? 'bg-medical-50 dark:bg-medical-900/30 text-medical-700 dark:text-medical-300 border-2 border-medical-200 dark:border-medical-800'
-                    : 'bg-gray-100 dark:bg-gray-800 text-gray-400 dark:text-gray-500 border-2 border-transparent'
-                )}
-              >
-                <IconCopy className="w-5 h-5" />
-                <span>复制需求</span>
-                {checkedCount > 0 && (
-                  <span className="ml-1 bg-medical-500 text-white text-xs px-2 py-0.5 rounded-full font-bold">
-                    {checkedCount}
-                  </span>
-                )}
-              </button>
-
-              {/* Export Button */}
-              <button
-                onClick={handleExport}
-                className={cn(
-                  'flex items-center justify-center gap-2 py-3.5 px-5 rounded-2xl',
-                  'font-semibold text-base transition-all tap-active',
-                  checkedCount > 0
-                    ? 'bg-medical-500 text-white shadow-lg shadow-medical-500/25'
-                    : 'bg-gray-200 dark:bg-gray-700 text-gray-400 dark:text-gray-500'
-                )}
-              >
-                <IconDownload className="w-5 h-5" />
-                <span className="hidden sm:inline">导出TXT</span>
-              </button>
-
-              {/* Add FAB */}
-              <button
-                onClick={openAddForm}
-                className={cn(
-                  'w-14 h-14 flex-shrink-0 flex items-center justify-center rounded-2xl',
-                  'bg-medical-500 text-white shadow-lg shadow-medical-500/30',
-                  'active:bg-medical-600 transition-all tap-active',
-                  'hover:shadow-xl hover:shadow-medical-500/40'
-                )}
-              >
-                <IconPlus className="w-7 h-7" />
-              </button>
             </div>
           </footer>
 
@@ -1396,6 +2357,32 @@
               initialData={editingSupply}
               categories={allCategories}
             />
+          </BottomSheet>
+
+          <BottomSheet
+            isOpen={showSettings}
+            onClose={() => setShowSettings(false)}
+            title="设置"
+          >
+            <p className="settings-heading">外观</p>
+            <div className="settings-group">
+              {[
+                { value: 'system', label: '跟随系统' },
+                { value: 'light', label: '浅色' },
+                { value: 'dark', label: '深色' },
+              ].map(opt => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  className="settings-row"
+                  onClick={() => setThemePref(opt.value)}
+                  aria-pressed={themePref === opt.value}
+                >
+                  <span>{opt.label}</span>
+                  {themePref === opt.value && <IconCheck className="settings-check" />}
+                </button>
+              ))}
+            </div>
           </BottomSheet>
 
           <ConfirmDialog

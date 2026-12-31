@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dental-supplies-v6';
+const CACHE_NAME = 'dental-supplies-v7';
 
 // Build cache URLs relative to the SW scope (works on GitHub Pages and any subdirectory)
 function getScope() {
@@ -14,6 +14,11 @@ function getAssetURLs() {
     scope + 'lib/react-dom.production.min.js',
     scope + 'lib/babel.min.js',
     scope + 'lib/tailwindcss.js',
+    scope + 'manifest.webmanifest',
+    scope + 'icons/icon-192.png',
+    scope + 'icons/icon-512.png',
+    scope + 'icons/icon-maskable-512.png',
+    scope + 'icons/apple-touch-icon.png',
   ];
 }
 
